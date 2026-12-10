@@ -1,0 +1,12 @@
+{% extends 'shop/base.html' %}
+{% block content %}
+<a class="btn btn-primary w-100 mb-3" href="{% url 'product_new' %}">Add product</a>
+<div class="list-group">
+{% for p in products %}
+<a class="list-group-item list-group-item-action" href="{% url 'product_edit' p.pk %}">
+  <b>{{ p.name }}</b> <span class="badge text-bg-secondary float-end">{{ p.stock }} left</span><br>
+  <small>Cost RM{{ p.cost_price }} · Sell RM{{ p.selling_price }}{% if p.market_price is not None %} · Market RM{{ p.market_price }}{% endif %}</small>
+</a>
+{% empty %}<p>No products yet.</p>{% endfor %}
+</div>
+{% endblock %}

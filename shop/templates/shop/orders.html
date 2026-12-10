@@ -1,0 +1,15 @@
+{% extends 'shop/base.html' %}
+{% block content %}
+<a class="btn btn-primary w-100 mb-3" href="{% url 'order_new' %}">New order</a>
+{% for o in orders %}
+<div class="card card-body mb-2">
+  <div><b>{{ o.buyer }}</b> <small class="float-end">{{ o.date }}</small></div>
+  {% for i in o.items.all %}<div>{{ i.quantity }} × {{ i.product.name }}</div>{% endfor %}
+  <small>Total RM{{ o.total }} · Paid RM{{ o.paid }} · Profit RM{{ o.profit }}</small>
+  <div class="d-flex gap-2 mt-2">
+    {% if o.balance %}<form method="post" action="{% url 'order_paid' o.pk %}">{% csrf_token %}<button class="btn btn-sm btn-success">Mark paid</button></form>{% endif %}
+    <form method="post" action="{% url 'order_delete' o.pk %}" onsubmit="return confirm('Delete this order and restore stock?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+  </div>
+</div>
+{% empty %}<p>No orders yet.</p>{% endfor %}
+{% endblock %}

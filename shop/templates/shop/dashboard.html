@@ -1,0 +1,22 @@
+{% extends 'shop/base.html' %}
+{% block content %}
+<div class="row g-2 mb-3 text-center">
+  <div class="col-4"><div class="card card-body p-2">Sales<b>RM{{ sales|floatformat:2 }}</b></div></div>
+  <div class="col-4"><div class="card card-body p-2">Profit<b class="text-success">RM{{ profit|floatformat:2 }}</b></div></div>
+  <div class="col-4"><div class="card card-body p-2">Unpaid<b class="text-danger">RM{{ unpaid|floatformat:2 }}</b></div></div>
+</div>
+<h5>Most popular</h5>
+<canvas id="chart"></canvas>
+<h5 class="mt-3">Low stock</h5>
+<ul>{% for p in low %}<li>{{ p.name }}: {{ p.stock }} left</li>{% empty %}<li>None</li>{% endfor %}</ul>
+<h5>Expired or expiring in 30 days</h5>
+<ul>{% for p in expiring %}<li>{{ p.name }}: {{ p.expiry_date }}</li>{% empty %}<li>None</li>{% endfor %}</ul>
+{{ top|json_script:"top" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
+<script>
+const top5 = JSON.parse(document.getElementById('top').textContent);
+new Chart(document.getElementById('chart'), {type: 'bar', data: {
+  labels: top5.map(t => t.product__name),
+  datasets: [{label: 'Units sold', data: top5.map(t => t.qty)}]}});
+</script>
+{% endblock %}
