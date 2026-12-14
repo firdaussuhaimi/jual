@@ -7,7 +7,7 @@
 <div class="d-grid gap-2">
 {% for p in products %}
 <a class="tile d-flex gap-3 align-items-center text-decoration-none text-reset" href="{% url 'product_edit' p.pk %}">
-  <div class="emoji">{{ p.emoji }}</div>
+  {% include "shop/_thumb.html" %}
   <div class="flex-grow-1"><b>{{ p.name }}</b><br>
     <small class="text-muted">Cost RM{{ p.cost_price }} → sell RM{{ p.selling_price }}{% if not p.is_listed %} · hidden{% endif %}</small></div>
   <span class="pill {% if p.stock <= p.low_stock_level %}warn{% endif %}">{{ p.stock }} left</span>

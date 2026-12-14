@@ -1,0 +1,1 @@
+<div class="emoji">{% if p.photo_ver %}<img src="{% url 'product_image' p.pk %}?v={{ p.photo_ver }}" alt="{{ p.name }}" loading="lazy">{% else %}{{ p.emoji }}{% endif %}</div>

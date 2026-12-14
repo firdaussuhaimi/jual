@@ -34,3 +34,29 @@ class CatalogAndSeedTest(TestCase):
         self.assertTrue(Order.objects.exists())
         self.client.force_login(User.objects.create_user('u'))
         self.assertEqual(self.client.get('/').status_code, 200)
+
+
+class CartAndPhotoTest(TestCase):
+    def test_photo_cart_checkout(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(User.objects.create_user('u'))
+        buf = io.BytesIO(); Image.new('RGB', (900, 700), 'red').save(buf, 'PNG')
+        r = self.client.post('/products/new/', {
+            'name': 'Rice', 'stock': 5, 'cost_price': 10, 'selling_price': 15, 'low_stock_level': 2,
+            'emoji': '🍚', 'is_listed': 'on',
+            'photo': SimpleUploadedFile('a.png', buf.getvalue(), 'image/png')})
+        self.assertEqual(r.status_code, 302)
+        p = Product.objects.get()
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/img/{p.pk}/').headers['Content-Type'], 'image/jpeg')
+        self.client.post('/shop/cart/add/', {'pid': p.pk})
+        self.client.post('/shop/cart/set/', {'pid': p.pk, 'qty': 2})
+        r = self.client.post('/shop/cart/', {'name': 'Ali', 'phone': '0123', 'note': 'Friday'})
+        order = Order.objects.get()
+        self.assertRedirects(r, f'/shop/thanks/{order.pk}/')
+        p.refresh_from_db()
+        self.assertEqual((order.source, p.stock, order.total), ('shop', 3, 30))
+        self.assertContains(self.client.get(f'/shop/thanks/{order.pk}/'), 'Thank you')
+        self.assertContains(self.client.get('/login/'), 'Welcome back')

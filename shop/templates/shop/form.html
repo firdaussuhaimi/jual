@@ -1,7 +1,8 @@
 {% extends 'shop/base.html' %}
 {% block content %}
 <h2>{{ title }}</h2>
-<form method="post" class="tile">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="tile">{% csrf_token %}
+  {% if form.instance.photo_ver %}<img src="{% url 'product_image' form.instance.pk %}?v={{ form.instance.photo_ver }}" alt="" class="rounded-3 mb-2" style="width:7rem;height:7rem;object-fit:cover">{% endif %}
   {{ form.as_div }}
   {% if items %}{{ items.management_form }}{{ items.non_form_errors }}
     <h6 class="mt-2">Items</h6>

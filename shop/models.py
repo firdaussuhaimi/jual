@@ -17,6 +17,8 @@ class Product(models.Model):
     low_stock_level = models.PositiveIntegerField(default=2)
     emoji = models.CharField(max_length=8, default='🛒', blank=True)
     is_listed = models.BooleanField('Show on customer page', default=True)
+    image_data = models.BinaryField(null=True, editable=False)  # one small JPEG, kept in the database
+    photo_ver = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         ordering = ['name']
@@ -29,6 +31,9 @@ class Order(models.Model):
     buyer = models.CharField(max_length=120)
     date = models.DateField(default=timezone.localdate)
     paid = money(default=0)
+    source = models.CharField(max_length=10, default='admin')  # 'admin' or 'shop'
+    phone = models.CharField(max_length=30, blank=True)
+    note = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ['-date', '-id']

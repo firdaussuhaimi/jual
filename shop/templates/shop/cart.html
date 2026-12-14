@@ -1,0 +1,24 @@
+{% extends 'shop/public.html' %}
+{% block content %}
+<a href="{% url 'catalog' %}" class="text-decoration-none"><i class="bi bi-chevron-left"></i> Keep shopping</a>
+<h2 class="mt-2">Your cart</h2>
+{% if lines %}
+<div class="d-grid gap-2 mb-3">
+{% for l in lines %}
+  <div class="tile d-flex gap-3 align-items-center">
+    {% with p=l.p %}{% include "shop/_thumb.html" %}{% endwith %}
+    <div class="flex-grow-1"><b>{{ l.p.name }}</b><br><small class="text-muted">RM{{ l.p.selling_price }} each · RM{{ l.sub|floatformat:2 }}</small></div>
+    <form method="post" action="{% url 'cart_set' %}" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="pid" value="{{ l.p.pk }}">
+      <input class="form-control qty" type="number" name="qty" value="{{ l.qty }}" min="0" max="{{ l.p.stock }}" aria-label="Quantity">
+      <button class="btn btn-outline-secondary btn-sm" aria-label="Update"><i class="bi bi-check2"></i></button></form>
+  </div>
+{% endfor %}
+  <div class="d-flex justify-content-between fs-5 px-1"><b>Total</b><b class="price">RM{{ cart_total|floatformat:2 }}</b></div>
+</div>
+<form method="post" class="tile">{% csrf_token %}
+  <h5>Your details</h5>{{ form.as_div }}
+  <button class="btn btn-kunyit w-100 mt-2 py-2">Place order</button>
+  <p class="small text-muted mt-2 mb-0">No online payment. We'll confirm on WhatsApp and you pay when you collect.</p>
+</form>
+{% else %}<p class="text-muted">Your cart is empty.</p>{% endif %}
+{% endblock %}

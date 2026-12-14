@@ -9,9 +9,10 @@
 <div class="tile">
   <div class="d-flex gap-3 align-items-center">
     <div class="avatar">{{ o.buyer|slice:":1"|upper }}</div>
-    <div class="flex-grow-1"><b>{{ o.buyer }}</b><br><small class="text-muted">{{ o.date|date:"d M Y" }}</small></div>
+    <div class="flex-grow-1"><b>{{ o.buyer }}</b>{% if o.source == "shop" %} <span class="pill sun">Online</span>{% endif %}<br><small class="text-muted">{{ o.date|date:"d M Y" }}{% if o.phone %} · <a href="tel:{{ o.phone }}">{{ o.phone }}</a>{% endif %}</small></div>
     {% if o.balance %}<span class="pill warn">Owes RM{{ o.balance|floatformat:2 }}</span>{% else %}<span class="pill">Paid</span>{% endif %}
   </div>
+  {% if o.note %}<div class="small fst-italic mt-2">“{{ o.note }}”</div>{% endif %}
   <div class="my-2">{% for i in o.items.all %}<div>{{ i.product.emoji }} {{ i.quantity }} × {{ i.product.name }}</div>{% endfor %}</div>
   <div class="d-flex justify-content-between align-items-center">
     <span>RM{{ o.total|floatformat:2 }} <small class="text-success fw-bold">+RM{{ o.profit|floatformat:2 }}</small></span>

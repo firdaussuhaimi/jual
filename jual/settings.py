@@ -152,4 +152,5 @@ MAILERS = {
 
 # Customer page
 WHATSAPP_NUMBER = os.getenv('WHATSAPP_NUMBER', '')  # e.g. 60123456789
+CALLMEBOT_APIKEY = os.getenv('CALLMEBOT_APIKEY', '')  # see callmebot.com to get one
 SHOP_NAME = os.getenv('SHOP_NAME', 'Jual')

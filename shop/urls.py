@@ -5,6 +5,11 @@ from . import views
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('shop/', views.catalog, name='catalog'),
+    path('img/<int:pk>/', views.product_image, name='product_image'),
+    path('shop/cart/', views.cart, name='cart'),
+    path('shop/cart/add/', views.cart_add, name='cart_add'),
+    path('shop/cart/set/', views.cart_set, name='cart_set'),
+    path('shop/thanks/<int:pk>/', views.thanks, name='thanks'),
     path('products/', views.products, name='products'),
     path('products/new/', views.product_edit, name='product_new'),
     path('products/<int:pk>/', views.product_edit, name='product_edit'),

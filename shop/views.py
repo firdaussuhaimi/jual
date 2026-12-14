@@ -1,18 +1,21 @@
+import threading
 from collections import Counter
 from datetime import timedelta
 
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
+from urllib.request import urlopen
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import ItemFormSet, OrderForm, ProductForm
+from .forms import CheckoutForm, ItemFormSet, OrderForm, ProductForm
 from .models import Order, OrderItem, Product
 
 
@@ -39,23 +42,20 @@ def dashboard(request):
 
 @login_not_required
 def catalog(request):
-    items = Product.objects.filter(is_listed=True, stock__gt=0)
-    number = settings.WHATSAPP_NUMBER
+    items = Product.objects.defer('image_data').filter(is_listed=True, stock__gt=0)
     for p in items:
         p.save_rm = (p.market_price - p.selling_price) if p.market_price and p.market_price > p.selling_price else None
-        text = f"Hi! I'd like to order {p.name} (RM{p.selling_price}). Quantity: "
-        p.wa = f'https://wa.me/{number}?text={quote(text)}' if number else ''
     return render(request, 'shop/catalog.html', {
-        'products': items, 'shop_name': settings.SHOP_NAME, 'has_wa': bool(number)})
+        'products': items, 'shop_name': settings.SHOP_NAME, **cart_summary(request)})
 
 
 def products(request):
-    return render(request, 'shop/products.html', {'products': Product.objects.all()})
+    return render(request, 'shop/products.html', {'products': Product.objects.defer('image_data')})
 
 
 def product_edit(request, pk=None):
     product = get_object_or_404(Product, pk=pk) if pk else None
-    form = ProductForm(request.POST or None, instance=product)
+    form = ProductForm(request.POST or None, request.FILES or None, instance=product)
     if form.is_valid():
         form.save()
         return redirect('products')
@@ -107,3 +107,111 @@ def order_delete(request, pk):
         Product.objects.filter(pk=item.product_id).update(stock=F('stock') + item.quantity)
     order.delete()
     return redirect('orders')
+
+
+@login_not_required
+def product_image(request, pk):
+    data = Product.objects.filter(pk=pk).values_list('image_data', flat=True).first()
+    if not data:
+        raise Http404
+    r = HttpResponse(bytes(data), content_type='image/jpeg')
+    r['Cache-Control'] = 'public, max-age=31536000'  # the URL changes (?v=) when the photo does
+    return r
+
+
+def cart_lines(request):
+    raw = request.session.get('cart', {})
+    prods = Product.objects.defer('image_data').in_bulk([int(k) for k in raw])
+    lines = []
+    for k, q in raw.items():
+        p = prods.get(int(k))
+        if p and p.is_listed and p.stock > 0:
+            q = min(q, p.stock)
+            lines.append({'p': p, 'qty': q, 'sub': p.selling_price * q})
+    return lines
+
+
+def cart_summary(request):
+    lines = cart_lines(request)
+    return {'cart_n': sum(l['qty'] for l in lines), 'cart_total': sum(l['sub'] for l in lines)}
+
+
+@login_not_required
+@require_POST
+def cart_add(request):
+    cart = request.session.setdefault('cart', {})
+    pid = str(get_object_or_404(Product, pk=request.POST.get('pid'), is_listed=True).pk)
+    cart[pid] = cart.get(pid, 0) + 1
+    request.session.modified = True
+    return redirect(request.POST.get('next') or 'catalog')
+
+
+@login_not_required
+@require_POST
+def cart_set(request):
+    cart = request.session.setdefault('cart', {})
+    pid, qty = request.POST.get('pid', ''), int(request.POST.get('qty') or 0)
+    if qty > 0:
+        cart[pid] = min(qty, 99)
+    else:
+        cart.pop(pid, None)
+    request.session.modified = True
+    return redirect('cart')
+
+
+def notify_owner(order):
+    """Best-effort WhatsApp message to the owner through CallMeBot (free, personal use)."""
+    if not (settings.CALLMEBOT_APIKEY and settings.WHATSAPP_NUMBER):
+        return
+    items = '\n'.join(f'{i.quantity} x {i.product.name}' for i in order.items.select_related('product'))
+    text = f'New order #{order.pk}\n{order.buyer} ({order.phone})\n{items}\nTotal RM{order.total:.2f}'
+    if order.note:
+        text += f'\nNote: {order.note}'
+    url = 'https://api.callmebot.com/whatsapp.php?' + urlencode({
+        'phone': '+' + settings.WHATSAPP_NUMBER.lstrip('+'), 'text': text, 'apikey': settings.CALLMEBOT_APIKEY})
+
+    def send():
+        try:
+            urlopen(url, timeout=8).read()
+        except Exception:
+            pass
+    threading.Thread(target=send, daemon=True).start()
+
+
+@login_not_required
+@transaction.atomic
+def cart(request):
+    lines = cart_lines(request)
+    form = CheckoutForm(request.POST or None)
+    if request.method == 'POST' and lines and form.is_valid():
+        if form.cleaned_data['website']:
+            return redirect('catalog')
+        stock = Product.objects.select_for_update().in_bulk([l['p'].pk for l in lines])
+        short = [l['p'].name for l in lines if l['qty'] > stock[l['p'].pk].stock]
+        if short:
+            messages.error(request, 'Sorry, not enough stock for: ' + ', '.join(short))
+        else:
+            d = form.cleaned_data
+            order = Order.objects.create(buyer=d['name'], phone=d['phone'], note=d['note'], source='shop')
+            for l in lines:
+                p = stock[l['p'].pk]
+                order.items.create(product=p, quantity=l['qty'], price=p.selling_price, cost=p.cost_price)
+                p.stock -= l['qty']
+                p.save(update_fields=['stock'])
+            request.session['cart'], request.session['last_order'] = {}, order.pk
+            transaction.on_commit(lambda: notify_owner(order))
+            return redirect('thanks', pk=order.pk)
+    return render(request, 'shop/cart.html', {
+        'lines': lines, 'form': form, 'shop_name': settings.SHOP_NAME, **cart_summary(request)})
+
+
+@login_not_required
+def thanks(request, pk):
+    if request.session.get('last_order') != pk:
+        return redirect('catalog')
+    order = get_object_or_404(Order.objects.prefetch_related('items__product'), pk=pk)
+    text = f'Hi! I just placed order #{order.pk} on the shop page. Name: {order.buyer}.'
+    number = settings.WHATSAPP_NUMBER
+    return render(request, 'shop/thanks.html', {
+        'order': order, 'shop_name': settings.SHOP_NAME,
+        'wa': f'https://wa.me/{number}?text={quote(text)}' if number else ''})
