@@ -1,13 +1,12 @@
 {% extends 'shop/base.html' %}
 {% block content %}
-<h4>{{ title }}</h4>
-<style>input:not([type=hidden]), select { display: block; width: 100%; padding: .4rem; margin-bottom: .5rem }</style>
-<form method="post">{% csrf_token %}
-  {{ form.as_p }}
-  {% if items %}
-    {{ items.management_form }}{{ items.non_form_errors }}
-    {% for row in items %}<div class="card card-body mb-2">{{ row.as_p }}</div>{% endfor %}
+<h2>{{ title }}</h2>
+<form method="post" class="tile">{% csrf_token %}
+  {{ form.as_div }}
+  {% if items %}{{ items.management_form }}{{ items.non_form_errors }}
+    <h6 class="mt-2">Items</h6>
+    {% for row in items %}<div class="border rounded-3 p-2 mb-2">{{ row.as_div }}</div>{% endfor %}
   {% endif %}
-  <button class="btn btn-primary w-100">Save</button>
+  <button class="btn btn-primary w-100 mt-2">Save</button>
 </form>
 {% endblock %}

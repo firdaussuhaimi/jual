@@ -1,15 +1,26 @@
 {% extends 'shop/base.html' %}
+{% block title %}Orders{% endblock %}
 {% block content %}
-<a class="btn btn-primary w-100 mb-3" href="{% url 'order_new' %}">New order</a>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Orders</h2><a class="btn btn-primary" href="{% url 'order_new' %}"><i class="bi bi-plus-lg"></i> New</a>
+</div>
+<div class="d-grid gap-2">
 {% for o in orders %}
-<div class="card card-body mb-2">
-  <div><b>{{ o.buyer }}</b> <small class="float-end">{{ o.date }}</small></div>
-  {% for i in o.items.all %}<div>{{ i.quantity }} × {{ i.product.name }}</div>{% endfor %}
-  <small>Total RM{{ o.total }} · Paid RM{{ o.paid }} · Profit RM{{ o.profit }}</small>
-  <div class="d-flex gap-2 mt-2">
-    {% if o.balance %}<form method="post" action="{% url 'order_paid' o.pk %}">{% csrf_token %}<button class="btn btn-sm btn-success">Mark paid</button></form>{% endif %}
-    <form method="post" action="{% url 'order_delete' o.pk %}" onsubmit="return confirm('Delete this order and restore stock?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+<div class="tile">
+  <div class="d-flex gap-3 align-items-center">
+    <div class="avatar">{{ o.buyer|slice:":1"|upper }}</div>
+    <div class="flex-grow-1"><b>{{ o.buyer }}</b><br><small class="text-muted">{{ o.date|date:"d M Y" }}</small></div>
+    {% if o.balance %}<span class="pill warn">Owes RM{{ o.balance|floatformat:2 }}</span>{% else %}<span class="pill">Paid</span>{% endif %}
+  </div>
+  <div class="my-2">{% for i in o.items.all %}<div>{{ i.product.emoji }} {{ i.quantity }} × {{ i.product.name }}</div>{% endfor %}</div>
+  <div class="d-flex justify-content-between align-items-center">
+    <span>RM{{ o.total|floatformat:2 }} <small class="text-success fw-bold">+RM{{ o.profit|floatformat:2 }}</small></span>
+    <span class="d-flex gap-2">
+      {% if o.balance %}<form method="post" action="{% url 'order_paid' o.pk %}">{% csrf_token %}<button class="btn btn-sm btn-kunyit">Mark paid</button></form>{% endif %}
+      <form method="post" action="{% url 'order_delete' o.pk %}" onsubmit="return confirm('Delete this order and put the stock back?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" aria-label="Delete"><i class="bi bi-trash"></i></button></form>
+    </span>
   </div>
 </div>
-{% empty %}<p>No orders yet.</p>{% endfor %}
+{% empty %}<p class="text-muted">No orders yet.</p>{% endfor %}
+</div>
 {% endblock %}

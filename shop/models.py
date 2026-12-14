@@ -15,6 +15,8 @@ class Product(models.Model):
     selling_price = money()
     expiry_date = models.DateField(blank=True, null=True)
     low_stock_level = models.PositiveIntegerField(default=2)
+    emoji = models.CharField(max_length=8, default='🛒', blank=True)
+    is_listed = models.BooleanField('Show on customer page', default=True)
 
     class Meta:
         ordering = ['name']

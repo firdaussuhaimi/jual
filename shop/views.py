@@ -1,9 +1,13 @@
 from collections import Counter
 from datetime import timedelta
 
+from urllib.parse import quote
+
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -14,16 +18,35 @@ from .models import Order, OrderItem, Product
 
 def dashboard(request):
     orders = Order.objects.prefetch_related('items')
-    soon = timezone.localdate() + timedelta(days=30)
+    today = timezone.localdate()
+    days = [today - timedelta(days=n) for n in range(13, -1, -1)]
+    rows = (OrderItem.objects.filter(order__date__gte=days[0]).values('order__date')
+            .annotate(profit=Sum(ExpressionWrapper((F('price') - F('cost')) * F('quantity'),
+                                                   output_field=DecimalField()))))
+    by_day = {r['order__date']: float(r['profit']) for r in rows}
     return render(request, 'shop/dashboard.html', {
         'sales': sum(o.total for o in orders),
         'profit': sum(o.profit for o in orders),
         'unpaid': sum(o.balance for o in orders),
+        'daily': {'labels': [d.strftime('%d %b') for d in days],
+                  'profit': [by_day.get(d, 0) for d in days]},
         'top': list(OrderItem.objects.values('product__name')
                     .annotate(qty=Sum('quantity')).order_by('-qty')[:5]),
         'low': Product.objects.filter(stock__lte=F('low_stock_level')),
-        'expiring': Product.objects.filter(stock__gt=0, expiry_date__lte=soon),
+        'expiring': Product.objects.filter(stock__gt=0, expiry_date__lte=today + timedelta(days=30)),
     })
+
+
+@login_not_required
+def catalog(request):
+    items = Product.objects.filter(is_listed=True, stock__gt=0)
+    number = settings.WHATSAPP_NUMBER
+    for p in items:
+        p.save_rm = (p.market_price - p.selling_price) if p.market_price and p.market_price > p.selling_price else None
+        text = f"Hi! I'd like to order {p.name} (RM{p.selling_price}). Quantity: "
+        p.wa = f'https://wa.me/{number}?text={quote(text)}' if number else ''
+    return render(request, 'shop/catalog.html', {
+        'products': items, 'shop_name': settings.SHOP_NAME, 'has_wa': bool(number)})
 
 
 def products(request):

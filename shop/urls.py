@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('shop/', views.catalog, name='catalog'),
     path('products/', views.products, name='products'),
     path('products/new/', views.product_edit, name='product_new'),
     path('products/<int:pk>/', views.product_edit, name='product_edit'),

@@ -149,3 +149,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Customer page
+WHATSAPP_NUMBER = os.getenv('WHATSAPP_NUMBER', '')  # e.g. 60123456789
+SHOP_NAME = os.getenv('SHOP_NAME', 'Jual')

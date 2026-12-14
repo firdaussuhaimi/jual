@@ -1,22 +1,30 @@
 {% extends 'shop/base.html' %}
 {% block content %}
-<div class="row g-2 mb-3 text-center">
-  <div class="col-4"><div class="card card-body p-2">Sales<b>RM{{ sales|floatformat:2 }}</b></div></div>
-  <div class="col-4"><div class="card card-body p-2">Profit<b class="text-success">RM{{ profit|floatformat:2 }}</b></div></div>
-  <div class="col-4"><div class="card card-body p-2">Unpaid<b class="text-danger">RM{{ unpaid|floatformat:2 }}</b></div></div>
+<div class="tile mb-3">
+  <h5 class="mb-0">Profit, last 14 days</h5>
+  <canvas id="daily" height="150"></canvas>
 </div>
-<h5>Most popular</h5>
-<canvas id="chart"></canvas>
-<h5 class="mt-3">Low stock</h5>
-<ul>{% for p in low %}<li>{{ p.name }}: {{ p.stock }} left</li>{% empty %}<li>None</li>{% endfor %}</ul>
-<h5>Expired or expiring in 30 days</h5>
-<ul>{% for p in expiring %}<li>{{ p.name }}: {{ p.expiry_date }}</li>{% empty %}<li>None</li>{% endfor %}</ul>
-{{ top|json_script:"top" }}
+<div class="row g-2 mb-3 text-center">
+  <div class="col-4"><div class="tile stat"><small>Sales</small><b>RM{{ sales|floatformat:0 }}</b></div></div>
+  <div class="col-4"><div class="tile stat"><small>Profit</small><b class="text-success">RM{{ profit|floatformat:0 }}</b></div></div>
+  <div class="col-4"><div class="tile stat"><small>To collect</small><b style="color:var(--chili)">RM{{ unpaid|floatformat:0 }}</b></div></div>
+</div>
+<div class="tile mb-3"><h5>Best sellers</h5><div style="height:{{ top|length|add:1 }}0px;height:calc({{ top|length }} * 2.6rem + 1rem)"><canvas id="top"></canvas></div></div>
+<div class="tile">
+  <h5>Needs attention</h5>
+  {% for p in low %}<span class="pill warn chip">{{ p.emoji }} {{ p.name }}: {{ p.stock }} left</span>{% endfor %}
+  {% for p in expiring %}<span class="pill sun chip">{{ p.emoji }} {{ p.name }} exp {{ p.expiry_date|date:"d M" }}</span>{% endfor %}
+  {% if not low and not expiring %}<span class="text-muted">All good.</span>{% endif %}
+</div>
+{{ daily|json_script:"daily-data" }}{{ top|json_script:"top-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
 <script>
-const top5 = JSON.parse(document.getElementById('top').textContent);
-new Chart(document.getElementById('chart'), {type: 'bar', data: {
-  labels: top5.map(t => t.product__name),
-  datasets: [{label: 'Units sold', data: top5.map(t => t.qty)}]}});
+const d = JSON.parse(document.getElementById('daily-data').textContent);
+const t = JSON.parse(document.getElementById('top-data').textContent);
+const o = {plugins: {legend: {display: false}}, maintainAspectRatio: true};
+new Chart('daily', {type: 'bar', data: {labels: d.labels, datasets: [{data: d.profit, backgroundColor: '#0f7b5f', borderRadius: 6}]},
+  options: {...o, scales: {x: {ticks: {maxTicksLimit: 7}}}}});
+new Chart('top', {type: 'bar', data: {labels: t.map(x => x.product__name), datasets: [{data: t.map(x => x.qty), backgroundColor: '#f6b400', borderRadius: 6}]},
+  options: {...o, indexAxis: 'y', maintainAspectRatio: false}});
 </script>
 {% endblock %}

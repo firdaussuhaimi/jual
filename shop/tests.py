@@ -22,3 +22,15 @@ class OrderFlowTest(TestCase):
         self.client.post(f'/orders/{order.pk}/delete/')
         p.refresh_from_db()
         self.assertEqual(p.stock, 5)
+
+
+class CatalogAndSeedTest(TestCase):
+    def test_public_catalog_and_seed(self):
+        from django.core.management import call_command
+        call_command('seed', verbosity=0)
+        r = self.client.get('/shop/')
+        self.assertContains(r, 'Beras Jati')
+        self.assertNotContains(r, 'cost_price')
+        self.assertTrue(Order.objects.exists())
+        self.client.force_login(User.objects.create_user('u'))
+        self.assertEqual(self.client.get('/').status_code, 200)

@@ -1,5 +1,5 @@
 {% extends 'shop/base.html' %}
 {% block content %}
-<h4>Log in</h4>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Log in</button></form>
+<h2>Welcome back</h2>
+<form method="post" class="tile">{% csrf_token %}{{ form.as_div }}<button class="btn btn-primary w-100">Log in</button></form>
 {% endblock %}
