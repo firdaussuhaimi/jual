@@ -6,12 +6,17 @@
 </div>
 <div class="d-grid gap-2">
 {% for p in products %}
-<a class="tile d-flex gap-3 align-items-center text-decoration-none text-reset" href="{% url 'product_edit' p.pk %}">
-  {% include "shop/_thumb.html" %}
-  <div class="flex-grow-1"><b>{{ p.name }}</b><br>
-    <small class="text-muted">Cost RM{{ p.cost_price }} → sell RM{{ p.selling_price }}{% if not p.is_listed %} · hidden{% endif %}</small></div>
-  <span class="pill {% if p.stock <= p.low_stock_level %}warn{% endif %}">{{ p.stock }} left</span>
-</a>
+<div class="tile d-flex gap-2 align-items-center">
+  <a class="d-flex gap-3 align-items-center flex-grow-1 text-decoration-none text-reset" href="{% url 'product_edit' p.pk %}">
+    {% include "shop/_thumb.html" %}
+    <div class="flex-grow-1"><b>{{ p.name }}</b><br>
+      <small class="text-muted">Cost RM{{ p.cost_price }} → sell RM{{ p.selling_price }}{% if not p.is_listed %} · hidden{% endif %}</small></div>
+    <span class="pill {% if p.stock <= p.low_stock_level %}warn{% endif %}">{{ p.stock }} left</span>
+  </a>
+  <form method="post" action="{% url 'product_delete' p.pk %}" onsubmit="return confirm('Delete {{ p.name|escapejs }}? Products with past orders are archived instead.')">{% csrf_token %}
+    <button class="btn btn-sm btn-outline-danger" aria-label="Delete {{ p.name }}"><i class="bi bi-trash"></i></button></form>
+</div>
 {% empty %}<p class="text-muted">No products yet. Tap Add.</p>{% endfor %}
 </div>
+{% include 'shop/_pager.html' %}
 {% endblock %}

@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -15,6 +16,10 @@ from django.views.decorators.http import require_POST
 
 from .forms import CheckoutForm, ItemFormSet, OrderForm, ProductForm
 from .models import Order, OrderItem, Product
+
+
+def paginate(request, qs, per_page):
+    return Paginator(qs, per_page).get_page(request.GET.get('page'))
 
 
 def dashboard(request):
@@ -33,22 +38,25 @@ def dashboard(request):
                   'profit': [by_day.get(d, 0) for d in days]},
         'top': list(OrderItem.objects.values('product__name')
                     .annotate(qty=Sum('quantity')).order_by('-qty')[:5]),
-        'low': Product.objects.filter(stock__lte=F('low_stock_level')),
-        'expiring': Product.objects.filter(stock__gt=0, expiry_date__lte=today + timedelta(days=30)),
+        'low': Product.objects.filter(archived=False, stock__lte=F('low_stock_level')),
+        'expiring': Product.objects.filter(archived=False, stock__gt=0, expiry_date__lte=today + timedelta(days=30)),
     })
 
 
 @login_not_required
 def catalog(request):
-    items = Product.objects.defer('image_data').filter(is_listed=True, stock__gt=0)
+    items = Product.objects.defer('image_data').filter(is_listed=True, archived=False, stock__gt=0)
+    page = paginate(request, items, 12)
+    items = list(page)
     for p in items:
         p.save_rm = (p.market_price - p.selling_price) if p.market_price and p.market_price > p.selling_price else None
     return render(request, 'shop/catalog.html', {
-        'products': items, 'shop_name': settings.SHOP_NAME, **cart_summary(request)})
+        'products': items, 'page': page, 'shop_name': settings.SHOP_NAME, **cart_summary(request)})
 
 
 def products(request):
-    return render(request, 'shop/products.html', {'products': Product.objects.defer('image_data')})
+    page = paginate(request, Product.objects.defer('image_data').filter(archived=False), 12)
+    return render(request, 'shop/products.html', {'products': page, 'page': page})
 
 
 def product_edit(request, pk=None):
@@ -61,8 +69,8 @@ def product_edit(request, pk=None):
 
 
 def orders(request):
-    return render(request, 'shop/orders.html', {
-        'orders': Order.objects.prefetch_related('items__product')})
+    page = paginate(request, Order.objects.prefetch_related('items__product'), 10)
+    return render(request, 'shop/orders.html', {'orders': page, 'page': page})
 
 
 @transaction.atomic
@@ -195,3 +203,16 @@ def thanks(request, pk):
     return render(request, 'shop/thanks.html', {
         'order': order, 'shop_name': settings.SHOP_NAME,
         'wa': f'https://wa.me/{number}?text={quote(text)}' if number else ''})
+
+
+@require_POST
+def product_delete(request, pk):
+    p = get_object_or_404(Product, pk=pk)
+    if p.orderitem_set.exists():  # keep history: hide it instead
+        p.archived, p.is_listed = True, False
+        p.save(update_fields=['archived', 'is_listed'])
+        messages.success(request, f'{p.name} has past orders, so it was archived instead of deleted.')
+    else:
+        p.delete()
+        messages.success(request, f'{p.name} deleted.')
+    return redirect('products')

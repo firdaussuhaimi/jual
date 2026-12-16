@@ -87,6 +87,7 @@ class ItemForm(forms.ModelForm):
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
+        self.fields['product'].queryset = Product.objects.defer('image_data').filter(archived=False)
         style(self)
 
 

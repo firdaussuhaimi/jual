@@ -18,6 +18,7 @@ class Product(models.Model):
     emoji = models.CharField(max_length=8, default='🛒', blank=True)
     is_listed = models.BooleanField('Show on customer page', default=True)
     image_data = models.BinaryField(null=True, editable=False)  # one small JPEG, kept in the database
+    archived = models.BooleanField(default=False, editable=False)
     photo_ver = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:

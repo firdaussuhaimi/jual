@@ -34,3 +34,4 @@ form div>label{font-weight:600;font-size:.9rem}.errorlist{color:#b3261a;list-sty
 .login-top{background:var(--pandan);padding:3rem 0 5.5rem;color:#fff;text-align:center}
 .login-top .brand{color:#fff;font-size:2.6rem}.login-card{margin-top:-3.5rem}
 .login-emoji{font-size:1.8rem;letter-spacing:.5rem}
+.emoji-panel{max-height:13rem;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:.4rem;background:#fff}.emoji-panel button{border:0;background:none;font-size:1.6rem;padding:.1rem .3rem;border-radius:8px}.emoji-panel button:hover{background:#e4f3ea}

@@ -60,3 +60,20 @@ class CartAndPhotoTest(TestCase):
         self.assertEqual((order.source, p.stock, order.total), ('shop', 3, 30))
         self.assertContains(self.client.get(f'/shop/thanks/{order.pk}/'), 'Almost done')
         self.assertContains(self.client.get('/login/'), 'Welcome back')
+
+
+class DeleteAndPagingTest(TestCase):
+    def test_delete_archive_and_pages(self):
+        from django.core.management import call_command
+        call_command('seed', verbosity=0)
+        self.client.force_login(User.objects.create_user('u'))
+        used = Product.objects.filter(orderitem__isnull=False).first()
+        free = Product.objects.create(name='Spare', cost_price=1, selling_price=2)
+        self.client.post(f'/products/{free.pk}/delete/')
+        self.client.post(f'/products/{used.pk}/delete/')
+        self.assertFalse(Product.objects.filter(pk=free.pk).exists())
+        used.refresh_from_db()
+        self.assertTrue(used.archived)
+        for url in ['/products/?page=2', '/orders/?page=3', '/shop/?page=1', '/products/']:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get('/favicon.ico').status_code, 302)
