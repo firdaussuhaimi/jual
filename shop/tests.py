@@ -58,5 +58,5 @@ class CartAndPhotoTest(TestCase):
         self.assertRedirects(r, f'/shop/thanks/{order.pk}/')
         p.refresh_from_db()
         self.assertEqual((order.source, p.stock, order.total), ('shop', 3, 30))
-        self.assertContains(self.client.get(f'/shop/thanks/{order.pk}/'), 'Thank you')
+        self.assertContains(self.client.get(f'/shop/thanks/{order.pk}/'), 'Almost done')
         self.assertContains(self.client.get('/login/'), 'Welcome back')

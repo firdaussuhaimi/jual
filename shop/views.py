@@ -1,9 +1,7 @@
-import threading
 from collections import Counter
 from datetime import timedelta
 
-from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import messages
@@ -159,25 +157,6 @@ def cart_set(request):
     return redirect('cart')
 
 
-def notify_owner(order):
-    """Best-effort WhatsApp message to the owner through CallMeBot (free, personal use)."""
-    if not (settings.CALLMEBOT_APIKEY and settings.WHATSAPP_NUMBER):
-        return
-    items = '\n'.join(f'{i.quantity} x {i.product.name}' for i in order.items.select_related('product'))
-    text = f'New order #{order.pk}\n{order.buyer} ({order.phone})\n{items}\nTotal RM{order.total:.2f}'
-    if order.note:
-        text += f'\nNote: {order.note}'
-    url = 'https://api.callmebot.com/whatsapp.php?' + urlencode({
-        'phone': '+' + settings.WHATSAPP_NUMBER.lstrip('+'), 'text': text, 'apikey': settings.CALLMEBOT_APIKEY})
-
-    def send():
-        try:
-            urlopen(url, timeout=8).read()
-        except Exception:
-            pass
-    threading.Thread(target=send, daemon=True).start()
-
-
 @login_not_required
 @transaction.atomic
 def cart(request):
@@ -199,7 +178,6 @@ def cart(request):
                 p.stock -= l['qty']
                 p.save(update_fields=['stock'])
             request.session['cart'], request.session['last_order'] = {}, order.pk
-            transaction.on_commit(lambda: notify_owner(order))
             return redirect('thanks', pk=order.pk)
     return render(request, 'shop/cart.html', {
         'lines': lines, 'form': form, 'shop_name': settings.SHOP_NAME, **cart_summary(request)})
@@ -210,8 +188,10 @@ def thanks(request, pk):
     if request.session.get('last_order') != pk:
         return redirect('catalog')
     order = get_object_or_404(Order.objects.prefetch_related('items__product'), pk=pk)
-    text = f'Hi! I just placed order #{order.pk} on the shop page. Name: {order.buyer}.'
-    number = settings.WHATSAPP_NUMBER
+    lines = '\n'.join(f'{i.quantity} x {i.product.name} (RM{i.price * i.quantity:.2f})' for i in order.items.all())
+    text = (f'Hi! I just placed order #{order.pk} on the shop page.\n{order.buyer} ({order.phone})\n{lines}\n'
+            f'Total: RM{order.total:.2f}' + (f'\nNote: {order.note}' if order.note else ''))
+    number = settings.WHATSAPP_NUMBER.lstrip('+')
     return render(request, 'shop/thanks.html', {
         'order': order, 'shop_name': settings.SHOP_NAME,
         'wa': f'https://wa.me/{number}?text={quote(text)}' if number else ''})

@@ -1,11 +1,18 @@
 {% extends 'shop/public.html' %}
 {% block content %}
-<div class="hero py-3"><h1>Thank you, {{ order.buyer }}!</h1>
-<p class="fs-5">Order #{{ order.pk }} is in. We'll message you on {{ order.phone }} to confirm.</p></div>
+<div class="hero py-3"><h1>Almost done, {{ order.buyer }}!</h1>
+<p class="fs-5">Order #{{ order.pk }} is saved. <b>Tap the button below and press Send in WhatsApp</b> so we know it's you.</p></div>
 <div class="tile mb-3">
   {% for i in order.items.all %}<div>{{ i.product.emoji }} {{ i.quantity }} × {{ i.product.name }}</div>{% endfor %}
   <hr><b>Total: RM{{ order.total|floatformat:2 }}</b> · pay when you collect
 </div>
-{% if wa %}<a class="btn btn-primary w-100 mb-2" href="{{ wa }}"><i class="bi bi-whatsapp"></i> Message us about this order</a>{% endif %}
+{% if wa %}<a id="wa" class="btn btn-kunyit w-100 mb-2 py-2" href="{{ wa }}"><i class="bi bi-whatsapp"></i> Send order on WhatsApp</a>
+<script>
+// Open WhatsApp automatically once; the button stays for a second try
+if (!sessionStorage.getItem('wa{{ order.pk }}')) {
+  sessionStorage.setItem('wa{{ order.pk }}', '1');
+  setTimeout(() => location.href = document.getElementById('wa').href, 1200);
+}
+</script>{% endif %}
 <a class="btn btn-outline-secondary w-100" href="{% url 'catalog' %}">Back to the shop</a>
 {% endblock %}
