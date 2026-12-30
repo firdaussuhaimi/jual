@@ -29,6 +29,8 @@ class Product(models.Model):
 
 
 class Order(models.Model):
+    STATUSES = [('new', 'New'), ('confirmed', 'Confirmed'), ('collected', 'Collected'), ('cancelled', 'Cancelled')]
+    status = models.CharField(max_length=10, choices=STATUSES, default='collected')
     buyer = models.CharField(max_length=120)
     date = models.DateField(default=timezone.localdate)
     paid = money(default=0)
@@ -40,6 +42,11 @@ class Order(models.Model):
         ordering = ['-date', '-id']
 
     @property
+    def wa_link(self):  # Malaysian numbers: 012-345 -> 6012345
+        d = ''.join(c for c in self.phone if c.isdigit())
+        return f"https://wa.me/{'6' + d if d.startswith('0') else d}" if d else ''
+
+    @property
     def total(self):
         return sum(i.price * i.quantity for i in self.items.all())
 
@@ -49,6 +56,8 @@ class Order(models.Model):
 
     @property
     def balance(self):
+        if self.status == 'cancelled':
+            return 0
         return max(self.total - self.paid, 0)
 
 

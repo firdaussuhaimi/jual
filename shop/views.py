@@ -23,10 +23,10 @@ def paginate(request, qs, per_page):
 
 
 def dashboard(request):
-    orders = Order.objects.prefetch_related('items')
+    orders = Order.objects.exclude(status='cancelled').prefetch_related('items')
     today = timezone.localdate()
     days = [today - timedelta(days=n) for n in range(13, -1, -1)]
-    rows = (OrderItem.objects.filter(order__date__gte=days[0]).values('order__date')
+    rows = (OrderItem.objects.exclude(order__status='cancelled').filter(order__date__gte=days[0]).values('order__date')
             .annotate(profit=Sum(ExpressionWrapper((F('price') - F('cost')) * F('quantity'),
                                                    output_field=DecimalField()))))
     by_day = {r['order__date']: float(r['profit']) for r in rows}
@@ -36,8 +36,9 @@ def dashboard(request):
         'unpaid': sum(o.balance for o in orders),
         'daily': {'labels': [d.strftime('%d %b') for d in days],
                   'profit': [by_day.get(d, 0) for d in days]},
-        'top': list(OrderItem.objects.values('product__name')
+        'top': list(OrderItem.objects.exclude(order__status='cancelled').values('product__name')
                     .annotate(qty=Sum('quantity')).order_by('-qty')[:5]),
+        'new_orders': Order.objects.filter(status='new').count(),
         'low': Product.objects.filter(archived=False, stock__lte=F('low_stock_level')),
         'expiring': Product.objects.filter(archived=False, stock__gt=0, expiry_date__lte=today + timedelta(days=30)),
     })
@@ -69,8 +70,15 @@ def product_edit(request, pk=None):
 
 
 def orders(request):
-    page = paginate(request, Order.objects.prefetch_related('items__product'), 10)
-    return render(request, 'shop/orders.html', {'orders': page, 'page': page})
+    status = request.GET.get('status', '')
+    qs = Order.objects.prefetch_related('items__product')
+    if status in dict(Order.STATUSES):
+        qs = qs.filter(status=status)
+    else:
+        status = ''
+    page = paginate(request, qs, 10)
+    return render(request, 'shop/orders.html', {
+        'orders': page, 'page': page, 'status': status, 'statuses': Order.STATUSES})
 
 
 @transaction.atomic
@@ -109,8 +117,9 @@ def order_paid(request, pk):
 @transaction.atomic
 def order_delete(request, pk):
     order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
-    for item in order.items.all():
-        Product.objects.filter(pk=item.product_id).update(stock=F('stock') + item.quantity)
+    if order.status != 'cancelled':  # cancelling already put the stock back
+        for item in order.items.all():
+            Product.objects.filter(pk=item.product_id).update(stock=F('stock') + item.quantity)
     order.delete()
     return redirect('orders')
 
@@ -179,7 +188,7 @@ def cart(request):
             messages.error(request, 'Sorry, not enough stock for: ' + ', '.join(short))
         else:
             d = form.cleaned_data
-            order = Order.objects.create(buyer=d['name'], phone=d['phone'], note=d['note'], source='shop')
+            order = Order.objects.create(buyer=d['name'], phone=d['phone'], note=d['note'], source='shop', status='new')
             for l in lines:
                 p = stock[l['p'].pk]
                 order.items.create(product=p, quantity=l['qty'], price=p.selling_price, cost=p.cost_price)
@@ -216,3 +225,26 @@ def product_delete(request, pk):
         p.delete()
         messages.success(request, f'{p.name} deleted.')
     return redirect('products')
+
+
+@require_POST
+@transaction.atomic
+def order_status(request, pk):
+    order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
+    new = request.POST.get('status')
+    allowed = {'new': ['confirmed', 'cancelled'], 'confirmed': ['collected', 'cancelled']}
+    if new in allowed.get(order.status, []):
+        if new == 'cancelled':
+            for item in order.items.all():
+                Product.objects.filter(pk=item.product_id).update(stock=F('stock') + item.quantity)
+        order.status = new
+        order.save(update_fields=['status'])
+    nxt = request.POST.get('next', '')
+    return redirect(nxt if nxt.startswith('/orders/') else 'orders')
+
+
+@login_not_required
+@require_POST
+def cart_clear(request):
+    request.session['cart'] = {}
+    return redirect('cart')

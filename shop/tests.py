@@ -77,3 +77,26 @@ class DeleteAndPagingTest(TestCase):
         for url in ['/products/?page=2', '/orders/?page=3', '/shop/?page=1', '/products/']:
             self.assertEqual(self.client.get(url).status_code, 200)
         self.assertEqual(self.client.get('/favicon.ico').status_code, 302)
+
+
+class StatusCartTest(TestCase):
+    def test_status_cancel_clear_og(self):
+        user = User.objects.create_user('u')
+        p = Product.objects.create(name='Rice', stock=5, cost_price=10, selling_price=15)
+        self.client.post('/shop/cart/add/', {'pid': p.pk})
+        self.client.post('/shop/cart/clear/')
+        self.assertContains(self.client.get('/shop/cart/'), 'empty')
+        self.client.post('/shop/cart/add/', {'pid': p.pk})
+        self.client.post('/shop/cart/', {'name': 'Ali', 'phone': '012-345 678', 'note': ''})
+        o = Order.objects.get()
+        self.assertEqual((o.status, o.wa_link), ('new', 'https://wa.me/6012345678'))
+        self.assertContains(self.client.get('/shop/'), 'og:image')
+        self.client.force_login(user)
+        self.client.post(f'/orders/{o.pk}/status/', {'status': 'collected'})  # not allowed from new
+        o.refresh_from_db(); self.assertEqual(o.status, 'new')
+        self.client.post(f'/orders/{o.pk}/status/', {'status': 'cancelled'})
+        p.refresh_from_db(); o.refresh_from_db()
+        self.assertEqual((p.stock, o.status, o.balance), (5, 'cancelled', 0))
+        self.client.post(f'/orders/{o.pk}/delete/')  # must not restore stock twice
+        p.refresh_from_db(); self.assertEqual(p.stock, 5)
+        self.assertEqual(self.client.get('/orders/?status=new').status_code, 200)

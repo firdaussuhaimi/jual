@@ -12,9 +12,10 @@
 <div class="tile mb-3"><h5>Best sellers</h5><div style="height:{{ top|length|add:1 }}0px;height:calc({{ top|length }} * 2.6rem + 1rem)"><canvas id="top"></canvas></div></div>
 <div class="tile">
   <h5>Needs attention</h5>
+  {% if new_orders %}<a class="pill sun chip text-decoration-none" href="{% url 'orders' %}?status=new">{{ new_orders }} new order{{ new_orders|pluralize }}</a>{% endif %}
   {% for p in low %}<span class="pill warn chip">{{ p.emoji }} {{ p.name }}: {{ p.stock }} left</span>{% endfor %}
   {% for p in expiring %}<span class="pill sun chip">{{ p.emoji }} {{ p.name }} exp {{ p.expiry_date|date:"d M" }}</span>{% endfor %}
-  {% if not low and not expiring %}<span class="text-muted">All good.</span>{% endif %}
+  {% if not low and not expiring and not new_orders %}<span class="text-muted">All good.</span>{% endif %}
 </div>
 {{ daily|json_script:"daily-data" }}{{ top|json_script:"top-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
